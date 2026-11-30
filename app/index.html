@@ -410,6 +410,21 @@
 
   .row.done .name { text-decoration: line-through; color: var(--faint); }
 
+  .xbtn {
+    width: 34px; height: 34px; flex: none;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--muted);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+  }
+  .xbtn svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2.5; fill: none; }
+  .listhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .btn.danger { color: var(--warn); border-color: var(--warn); }
+
   /* mapped-item picker on the Find page */
   .pickmark {
     width: 26px; height: 26px; flex: none;
@@ -678,6 +693,8 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
   var tab = "find";
   var query = "";
   var pending = null; // {storeId, slug, name} awaiting an aisle
+  var clearArmed = false; // "Clear list" needs a second tap
+  var clearTimer;
 
   function load() {
     try {
@@ -930,7 +947,11 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
   }
 
   function listView(store) {
-    var html = '<div class="searchwrap"><div class="eyebrow">Shopping list — ' + esc(store.name) + '</div>' +
+    var html = '<div class="searchwrap"><div class="listhead"><div class="eyebrow">Shopping list — ' + esc(store.name) + '</div>' +
+      (store.list.length
+        ? '<button class="btn tiny ghost' + (clearArmed ? ' danger' : '') + '" data-act="clearlist">' +
+          (clearArmed ? 'Tap again to clear' : 'Clear list') + '</button>'
+        : '') + '</div>' +
       '<div class="searchrow"><input type="text" id="addq" autocomplete="off" placeholder="Add an item">' +
       '<button class="btn" data-act="quickadd">Add</button></div></div>';
 
@@ -991,11 +1012,12 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
       '<svg viewBox="0 0 16 16" aria-hidden="true"><polyline points="2,8 6,12 14,3"></polyline></svg></button>' +
       tag +
       '<button class="body" data-act="setaisle" data-slug="' + esc(l.slug) + '" data-name="' + esc(it.name) +
-      '" style="background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0;">' +
+      '" style="background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0;text-align:left;">' +
       '<span class="name">' + esc(it.name) + '</span>' +
       '<span class="sub">' + (it.bay ? "Bay " + esc(it.bay) : (it.aisle ? "tap to correct" : "tap to set aisle")) + '</span>' +
       '</button>' +
-      '<button class="btn tiny ghost" data-act="removelist" data-id="' + esc(l.id) + '" aria-label="Remove ' + esc(it.name) + '">Remove</button>' +
+      '<button class="xbtn" data-act="removelist" data-id="' + esc(l.id) + '" aria-label="Remove ' + esc(it.name) + ' from list">' +
+      '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"></path></svg></button>' +
       '</div>';
   }
 
@@ -1078,7 +1100,24 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
 
   function act(name, el) {
     var store = current();
+    if (name !== "clearlist" && clearArmed) { clearArmed = false; clearTimeout(clearTimer); }
     switch (name) {
+      case "clearlist": {
+        if (!clearArmed) {
+          clearArmed = true;
+          clearTimeout(clearTimer);
+          clearTimer = setTimeout(function () { clearArmed = false; render(); }, 3000);
+          render();
+          break;
+        }
+        clearArmed = false;
+        clearTimeout(clearTimer);
+        var n = store.list.length;
+        store.list = [];
+        save(); render();
+        toast("Cleared " + n + " item" + (n === 1 ? "" : "s") + ".");
+        break;
+      }
       case "addstore": openStore(); break;
       case "usestore":
         state.currentId = el.dataset.id; save(); tab = "find"; query = ""; render();
