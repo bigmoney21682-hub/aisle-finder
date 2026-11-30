@@ -409,6 +409,7 @@
   .check[aria-pressed="true"] svg { opacity: 1; }
 
   .row.done .name { text-decoration: line-through; color: var(--faint); }
+  .sub.note { color: var(--accent); font-style: italic; }
 
   .xbtn {
     width: 34px; height: 34px; flex: none;
@@ -674,9 +675,13 @@
     <div class="field">
       <label>Aisle &amp; bay</label>
       <div class="pair">
-        <input type="text" id="aisleVal" placeholder="Aisle — e.g. 12 or Produce" required>
+        <input type="text" id="aisleVal" placeholder="Aisle — e.g. 12 or Produce">
         <input type="text" id="bayVal" placeholder="Bay (optional)">
       </div>
+    </div>
+    <div class="field" id="noteField" hidden>
+      <label for="noteVal">Note</label>
+      <input type="text" id="noteVal" placeholder="Brand, size, flavor… (kept while on the list)">
     </div>
     <div class="dialog-actions">
       <button class="btn ghost" type="button" id="aisleDel" style="margin-right:auto">Delete item</button>
@@ -1049,8 +1054,9 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
       '<svg viewBox="0 0 16 16" aria-hidden="true"><polyline points="2,8 6,12 14,3"></polyline></svg></button>' +
       tag +
       '<button class="body" data-act="setaisle" data-slug="' + esc(l.slug) + '" data-name="' + esc(it.name) +
-      '" style="background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0;text-align:left;">' +
+      '" data-id="' + esc(l.id) + '" style="background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0;text-align:left;">' +
       '<span class="name">' + esc(it.name) + '</span>' +
+      (l.note ? '<span class="sub note">' + esc(l.note) + '</span>' : '') +
       '<span class="sub">' + (it.bay ? "Bay " + esc(it.bay) : (it.aisle ? "tap to correct" : "tap to set aisle")) + '</span>' +
       '</button>' +
       '<button class="xbtn" data-act="removelist" data-id="' + esc(l.id) + '" aria-label="Remove ' + esc(it.name) + ' from list">' +
@@ -1204,7 +1210,7 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
         query = store.items[el.dataset.slug].name;
         tab = "find"; render();
         break;
-      case "setaisle": openAisle(el.dataset.slug, el.dataset.name); break;
+      case "setaisle": openAisle(el.dataset.slug, el.dataset.name, el.dataset.id); break;
       case "addlist": addToList(el.dataset.slug, el.dataset.name); break;
       case "picklist": {
         var ps = el.dataset.slug;
@@ -1450,11 +1456,17 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
   /* ----- aisle dialog ----- */
   var aisleDlg = document.getElementById("aisleDlg");
 
-  function openAisle(slug, name) {
+  function openAisle(slug, name, listId) {
     var store = current();
     slug = slug || slugify(name);
     var existing = store.items[slug];
-    pending = { slug: slug, name: existing ? existing.name : name };
+    var entry = listId ? store.list.filter(function (l) { return l.id === listId; })[0] : null;
+    pending = { slug: slug, name: existing ? existing.name : name, listId: entry ? entry.id : null };
+    // the note lives on the list entry, so it goes away when the item leaves the list
+    document.getElementById("noteField").hidden = !entry;
+    document.getElementById("noteVal").value = entry && entry.note ? entry.note : "";
+    // from the list, a note alone is a valid save; elsewhere the aisle is the point
+    document.getElementById("aisleVal").required = !entry;
     document.getElementById("aisleDlgTitle").textContent = pending.name;
     document.getElementById("aisleDlgHint").textContent =
       store.chain === "homedepot"
@@ -1467,7 +1479,8 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
     del.classList.remove("danger");
     del.textContent = "Delete item";
     aisleDlg.showModal();
-    setTimeout(function () { document.getElementById("aisleVal").focus(); }, 30);
+    var focusId = (entry && existing && existing.aisle) ? "noteVal" : "aisleVal";
+    setTimeout(function () { document.getElementById(focusId).focus(); }, 30);
   }
 
   document.getElementById("aisleForm").addEventListener("submit", function () {
@@ -1475,6 +1488,21 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
     var store = current();
     var aisle = document.getElementById("aisleVal").value.trim();
     var bay = document.getElementById("bayVal").value.trim();
+    var entry = pending.listId ? store.list.filter(function (l) { return l.id === pending.listId; })[0] : null;
+    if (entry) {
+      var note = document.getElementById("noteVal").value.trim();
+      if (note) entry.note = note; else delete entry.note;
+      if (!aisle) {
+        var cur = store.items[pending.slug];
+        if (!cur || !cur.aisle) {
+          save();
+          toast(note ? "Note saved." : "Saved.");
+          pending = null;
+          render();
+          return;
+        }
+      }
+    }
     var it = store.items[pending.slug] || { name: pending.name };
     it.name = it.name || pending.name;
     it.aisle = aisle;
