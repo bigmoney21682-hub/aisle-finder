@@ -5,7 +5,10 @@ walking order so you cross the store once instead of four times.
 
 Built for Publix and Home Depot, but the app itself is chain-agnostic.
 
+**Live:** https://bigmoney21682-hub.github.io/aisle-finder/
+
 ```
+index.html              redirects the site root to app/
 app/index.html          the whole app — one file, no build step to run it
 collector/collector.js  Home Depot aisle collector (runs in your browser)
 data/                   Florida store directory + the script that inlines it
@@ -15,8 +18,9 @@ FINDINGS.md             what worked, what didn't, and why
 
 ## The app
 
-Open `app/index.html` in a browser, or use the hosted copy. No install, no
-account. Everything lives in `localStorage`.
+Open the [live site](https://bigmoney21682-hub.github.io/aisle-finder/), or
+open `app/index.html` straight from disk. No install, no account. Everything
+lives in `localStorage`.
 
 1. **Stores** — "Add a store", pick Publix or Home Depot, **type a ZIP**, and get
    the 5 closest. Tap one and it's added with its real coordinates. Aisle numbers
@@ -35,8 +39,8 @@ session — that file is your only backup.
 
 The nearest-store picker runs off a **Florida** dataset baked into the app —
 880 Publix, 164 Home Depot, and 1,470 ZIP centroids, about 126 KB inlined. It's bundled rather than
-fetched because the hosted app runs under a CSP that blocks every external host,
-and because a picker that needs signal is useless inside a Home Depot.
+fetched because a picker that needs signal is useless inside a Home Depot — the
+app makes no network requests at all once loaded.
 
 ```
 data/publix-fl.json     raw dump, Publix public location API
@@ -47,11 +51,12 @@ data/build.mjs          merges all three, rewrites the STORE_DB block in app/ind
 
 ### Why ZIP search and not just geolocation
 
-**Geolocation is usually blocked in the hosted app.** Artifacts render inside a
-frame whose permissions policy withholds the Geolocation API, and nothing in the
-page can grant it. So ZIP entry is the primary path and "use my location" is the
-fallback, not the other way round. Typing five digits also beats a permission
-prompt when you're already moving.
+On the live site "use my location" works normally — it's a top-level HTTPS
+page, so the browser just asks for permission. ZIP entry stays the primary path
+anyway: GPS is slow and unreliable inside a big steel building, it fails outright
+if you've denied the permission, and typing five digits beats a permission prompt
+when you're already moving. Geolocation is also blocked when the app is embedded
+in a frame that withholds it, so the ZIP path keeps it working there too.
 
 The last ZIP you used is remembered and prefilled, and "Sort by distance" on the
 Stores tab falls back to it when geolocation is unavailable.
@@ -117,6 +122,12 @@ control. That was a deliberate no. It's also brittle enough that it would break
 often and silently poison your aisle data when it did, which for a tool you rely
 on standing in a store is worse than not having it.
 
+## Deploying
+
+GitHub Pages serves `main` from the repo root. Commit and `git push`; the site
+rebuilds in about a minute. Run `node data/build.mjs` first if you changed the
+store data.
+
 ## Publix
 
 No equivalent. Publix exposes aisle numbers in their own app but not on the web,
@@ -127,7 +138,8 @@ things repeatedly.
 ## Known limits
 
 - **localStorage only.** Clearing site data wipes everything. No sync between
-  phone and laptop. Export regularly.
+  phone and laptop. Export regularly. Data is also tied to the address you open
+  it from — moving to a new URL means Export there, Import here.
 - **Aisle order ≠ walking order.** The list sorts by aisle number, which assumes
   you walk 1→20. Real stores have a perimeter and Home Depot's numbering isn't a
   straight line.
