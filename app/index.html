@@ -667,6 +667,7 @@
       </div>
     </div>
     <div class="dialog-actions">
+      <button class="btn ghost" type="button" id="aisleDel" style="margin-right:auto">Delete item</button>
       <button class="btn ghost" type="button" data-close>Cancel</button>
       <button class="btn" type="submit">Save</button>
     </div>
@@ -695,6 +696,8 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
   var pending = null; // {storeId, slug, name} awaiting an aisle
   var clearArmed = false; // "Clear list" needs a second tap
   var clearTimer;
+  var delArmed = null; // slug of the item whose "Delete item" needs a second tap
+  var delTimer;
 
   function load() {
     try {
@@ -919,7 +922,7 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
         '<div class="actions"><button class="btn" data-act="setaisle" data-slug="' + esc(slug) +
         '" data-name="' + esc(it.name) + '">Set the aisle</button>' +
         '<button class="btn ghost" data-act="addlist" data-slug="' + esc(slug) + '" data-name="' +
-        esc(it.name) + '">Add to list</button></div></div>';
+        esc(it.name) + '">Add to list</button>' + delBtn(slug) + '</div></div>';
     }
     var inList = store.list.some(function (l) { return l.slug === slug && !l.done; });
     return '<div class="sign">' +
@@ -934,7 +937,24 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
         ? '<button class="btn ghost" data-act="removelist" data-slug="' + esc(slug) + '">On your list — remove</button>'
         : '<button class="btn ghost" data-act="addlist" data-slug="' + esc(slug) + '" data-name="' + esc(it.name) + '">Add to list</button>') +
       '<button class="btn ghost" data-act="setaisle" data-slug="' + esc(slug) + '" data-name="' + esc(it.name) + '">Wrong aisle?</button>' +
+      delBtn(slug) +
       '</div></div>';
+  }
+
+  function delBtn(slug) {
+    var armed = delArmed === slug;
+    return '<button class="btn ghost' + (armed ? ' danger' : '') + '" data-act="delitem" data-slug="' + esc(slug) + '">' +
+      (armed ? 'Tap again to delete' : 'Delete item') + '</button>';
+  }
+
+  /* Forget an item in this store, and drop it from the list. */
+  function deleteItem(store, slug) {
+    var it = store.items[slug];
+    if (!it) return;
+    delete store.items[slug];
+    store.list = store.list.filter(function (l) { return l.slug !== slug; });
+    save();
+    toast("Deleted " + it.name + ".");
   }
 
   function when(ts) {
@@ -1100,7 +1120,23 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
   function act(name, el) {
     var store = current();
     if (name !== "clearlist" && clearArmed) { clearArmed = false; clearTimeout(clearTimer); }
+    if (name !== "delitem" && delArmed) { delArmed = null; clearTimeout(delTimer); }
     switch (name) {
+      case "delitem": {
+        var ds = el.dataset.slug;
+        clearTimeout(delTimer);
+        if (delArmed !== ds) {
+          delArmed = ds;
+          delTimer = setTimeout(function () { delArmed = null; render(); }, 3000);
+          render();
+          break;
+        }
+        delArmed = null;
+        query = "";
+        deleteItem(store, ds);
+        render();
+        break;
+      }
       case "clearlist": {
         if (!clearArmed) {
           clearArmed = true;
@@ -1408,6 +1444,10 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
         : "Saved for " + store.name + " only. Every store lays out differently.";
     document.getElementById("aisleVal").value = existing ? existing.aisle : "";
     document.getElementById("bayVal").value = existing ? existing.bay : "";
+    var del = document.getElementById("aisleDel");
+    del.hidden = !existing;
+    del.classList.remove("danger");
+    del.textContent = "Delete item";
     aisleDlg.showModal();
     setTimeout(function () { document.getElementById("aisleVal").focus(); }, 30);
   }
@@ -1426,6 +1466,20 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
     save();
     toast(it.name + " → aisle " + aisle);
     pending = null;
+    render();
+  });
+
+  document.getElementById("aisleDel").addEventListener("click", function () {
+    var del = this;
+    if (!pending) return;
+    if (!del.classList.contains("danger")) {
+      del.classList.add("danger");
+      del.textContent = "Tap again to delete";
+      return;
+    }
+    deleteItem(current(), pending.slug);
+    pending = null;
+    aisleDlg.close();
     render();
   });
 
