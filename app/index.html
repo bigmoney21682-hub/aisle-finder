@@ -859,14 +859,13 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
     return html;
   }
 
-  /* Every item with a known aisle, in walking order. Tap to add/remove from the list. */
+  /* Every item with a known aisle, A–Z. Tap to add/remove from the list. */
   function mappedBlock(store) {
     var all = Object.keys(store.items).map(function (s) { return { slug: s, item: store.items[s] }; });
     var mapped = all.filter(function (r) { return r.item.aisle; });
     mapped.sort(function (a, b) {
-      return byAisle(a.item.aisle, b.item.aisle) ||
-        byAisle(a.item.bay, b.item.bay) ||
-        (a.item.name.toLowerCase() < b.item.name.toLowerCase() ? -1 : 1);
+      return a.item.name.localeCompare(b.item.name, undefined, { sensitivity: "base", numeric: true }) ||
+        byAisle(a.item.aisle, b.item.aisle);
     });
     var onList = {};
     store.list.forEach(function (l) { if (!l.done) onList[l.slug] = true; });

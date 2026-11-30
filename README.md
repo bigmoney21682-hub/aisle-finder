@@ -29,7 +29,7 @@ lives in `localStorage`.
    pin its coordinates. Stores added from the picker already know where they are.
 3. **Find** — type an item, get the aisle on a big overhead-sign-style plate.
    Unknown item? Set the aisle once; it's remembered forever.
-   With the search box empty, every mapped item is listed in aisle order —
+   With the search box empty, every mapped item is listed A–Z —
    tap one to put it on your list (tap again to take it off).
 4. **List** — items sort by aisle, unmapped ones pooled at the bottom so you can
    fill them in as you spot them.
