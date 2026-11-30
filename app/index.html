@@ -409,6 +409,22 @@
   .check[aria-pressed="true"] svg { opacity: 1; }
 
   .row.done .name { text-decoration: line-through; color: var(--faint); }
+
+  /* mapped-item picker on the Find page */
+  .pickmark {
+    width: 26px; height: 26px; flex: none;
+    border: 1.5px solid var(--line);
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1;
+  }
+  .pickmark svg { width: 13px; height: 13px; stroke: currentColor; stroke-width: 3; fill: none; }
+  .row.on .pickmark { background: var(--good); border-color: var(--good); color: #fff; }
+  .row.on .name { color: var(--good); }
   .row.done .aisletag { opacity: .4; }
 
   .groupline {
@@ -799,7 +815,7 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
     if (!query.trim()) {
       var known = Object.keys(store.items).length;
       html += known
-        ? recentBlock(store)
+        ? mappedBlock(store)
         : '<div class="empty"><strong>Nothing mapped here yet.</strong>' +
           'Search an item, then tell it the aisle once. Next visit it just knows.</div>';
       return html;
@@ -826,14 +842,46 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
     return html;
   }
 
-  function recentBlock(store) {
-    var items = Object.keys(store.items).map(function (s) { return { slug: s, item: store.items[s] }; });
-    items.sort(function (a, b) { return b.item.updated - a.item.updated; });
-    return '<div class="card"><h2>Recently mapped</h2><div class="rows">' +
-      items.slice(0, 8).map(function (r) { return itemRow(r.slug, r.item); }).join("") +
-      '</div></div>' +
-      '<p class="footnote">' + items.length + ' item' + (items.length === 1 ? "" : "s") +
-      ' mapped in this store. <button data-act="export">Back up your data</button></p>';
+  /* Every item with a known aisle, in walking order. Tap to add/remove from the list. */
+  function mappedBlock(store) {
+    var all = Object.keys(store.items).map(function (s) { return { slug: s, item: store.items[s] }; });
+    var mapped = all.filter(function (r) { return r.item.aisle; });
+    mapped.sort(function (a, b) {
+      return byAisle(a.item.aisle, b.item.aisle) ||
+        byAisle(a.item.bay, b.item.bay) ||
+        (a.item.name.toLowerCase() < b.item.name.toLowerCase() ? -1 : 1);
+    });
+    var onList = {};
+    store.list.forEach(function (l) { if (!l.done) onList[l.slug] = true; });
+    var picked = mapped.filter(function (r) { return onList[r.slug]; }).length;
+
+    var html = '<div class="card">';
+    if (mapped.length) {
+      html += group("Tap to add to list", picked ? picked + " on list" : mapped.length + " mapped") +
+        '<div class="rows">' + mapped.map(function (r) {
+          return pickRow(r.slug, r.item, !!onList[r.slug]);
+        }).join("") + '</div>';
+    } else {
+      html += '<div class="empty"><strong>No aisles set yet.</strong>' +
+        'Search an item and set its aisle — it shows up here, ready to tap onto your list.</div>';
+    }
+    html += '</div>';
+    var unmapped = all.length - mapped.length;
+    return html + '<p class="footnote">' + mapped.length + ' item' + (mapped.length === 1 ? "" : "s") +
+      ' mapped in this store' + (unmapped ? ', ' + unmapped + ' without an aisle (search to set one)' : '') +
+      '. <button data-act="export">Back up your data</button></p>';
+  }
+
+  function pickRow(slug, it, on) {
+    return '<button class="row' + (on ? " on" : "") + '" data-act="picklist" data-slug="' + esc(slug) +
+      '" aria-pressed="' + (on ? "true" : "false") + '">' +
+      '<span class="aisletag">' + esc(it.aisle) + '</span>' +
+      '<span class="body"><span class="name">' + esc(it.name) + '</span>' +
+      (it.bay ? '<span class="sub">Bay ' + esc(it.bay) + '</span>' : '') +
+      '</span>' +
+      '<span class="pickmark" aria-hidden="true">' +
+      (on ? '<svg viewBox="0 0 16 16"><polyline points="2,8 6,12 14,3"></polyline></svg>' : '+') +
+      '</span></button>';
   }
 
   function itemRow(slug, it) {
@@ -1066,6 +1114,17 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
         break;
       case "setaisle": openAisle(el.dataset.slug, el.dataset.name); break;
       case "addlist": addToList(el.dataset.slug, el.dataset.name); break;
+      case "picklist": {
+        var ps = el.dataset.slug;
+        var had = store.list.some(function (l) { return l.slug === ps && !l.done; });
+        if (had) {
+          store.list = store.list.filter(function (l) { return !(l.slug === ps && !l.done); });
+        } else {
+          store.list.push({ id: uid(), slug: ps, done: false });
+        }
+        save(); render();
+        break;
+      }
       case "removelist":
         if (el.dataset.id) {
           store.list = store.list.filter(function (l) { return l.id !== el.dataset.id; });
