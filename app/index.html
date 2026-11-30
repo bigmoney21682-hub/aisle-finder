@@ -438,6 +438,18 @@
     line-height: 1;
   }
   .pickmark svg { width: 13px; height: 13px; stroke: currentColor; stroke-width: 3; fill: none; }
+  .row.pick { cursor: default; }
+  .pickbtn {
+    flex: 1; min-width: 0;
+    display: flex; align-items: center; gap: 12px;
+    background: none; border: 0; padding: 0;
+    font: inherit; color: inherit; text-align: left; cursor: pointer;
+  }
+  .xbtn.armed {
+    width: auto; padding: 0 10px;
+    color: var(--warn); border-color: var(--warn);
+    font-size: 12px; font-weight: 600;
+  }
   .row.on .pickmark { background: var(--good); border-color: var(--good); color: #fff; }
   .row.on .name { color: var(--good); }
   .row.done .aisletag { opacity: .4; }
@@ -892,7 +904,9 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
   }
 
   function pickRow(slug, it, on) {
-    return '<button class="row' + (on ? " on" : "") + '" data-act="picklist" data-slug="' + esc(slug) +
+    var armed = delArmed === slug;
+    return '<div class="row pick' + (on ? " on" : "") + '">' +
+      '<button class="pickbtn" data-act="picklist" data-slug="' + esc(slug) +
       '" aria-pressed="' + (on ? "true" : "false") + '">' +
       '<span class="aisletag">' + esc(it.aisle) + '</span>' +
       '<span class="body"><span class="name">' + esc(it.name) + '</span>' +
@@ -900,7 +914,11 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
       '</span>' +
       '<span class="pickmark" aria-hidden="true">' +
       (on ? '<svg viewBox="0 0 16 16"><polyline points="2,8 6,12 14,3"></polyline></svg>' : '+') +
-      '</span></button>';
+      '</span></button>' +
+      '<button class="xbtn' + (armed ? ' armed' : '') + '" data-act="delitem" data-slug="' + esc(slug) +
+      '" aria-label="' + (armed ? 'Tap again to delete ' : 'Delete ') + esc(it.name) + '">' +
+      (armed ? 'Delete' : '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"></path></svg>') +
+      '</button></div>';
   }
 
   function itemRow(slug, it) {
