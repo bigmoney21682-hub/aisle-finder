@@ -392,6 +392,10 @@
   }
 
   .aisletag.none { background: var(--warn-soft); color: var(--warn); }
+  button.aisletag.editable {
+    border: 1px dashed var(--accent); cursor: pointer;
+    min-height: 34px; line-height: 1;
+  }
 
   /* list items */
   .check {
@@ -671,7 +675,7 @@
 <dialog id="copyDlg">
   <form method="dialog">
     <h3 id="copyDlgTitle">Copy items from another store</h3>
-    <p class="hint">Brings over every mapped item and its aisle as a starting point — fix one by searching it and tapping <em>Wrong aisle?</em> Items already in this store are left alone.</p>
+    <p class="hint">Brings over every mapped item and its aisle as a starting point — fix one by tapping its aisle number on the Find tab. Items already in this store are left alone.</p>
     <div class="rows" id="copyList"></div>
     <div class="dialog-actions">
       <button class="btn ghost" type="button" data-close>Cancel</button>
@@ -907,7 +911,7 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
 
     var html = '<div class="card">';
     if (mapped.length) {
-      html += group("Tap to add to list", picked ? picked + " on list" : mapped.length + " mapped") +
+      html += group("Tap aisle to edit · item to add", picked ? picked + " on list" : mapped.length + " mapped") +
         '<div class="rows">' + mapped.map(function (r) {
           return pickRow(r.slug, r.item, !!onList[r.slug]);
         }).join("") + '</div>';
@@ -966,9 +970,10 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
   function pickRow(slug, it, on) {
     var armed = delArmed === slug;
     return '<div class="row pick' + (on ? " on" : "") + '">' +
+      '<button class="aisletag editable" data-act="setaisle" data-slug="' + esc(slug) + '" data-name="' + esc(it.name) +
+      '" aria-label="Edit aisle for ' + esc(it.name) + ' (aisle ' + esc(it.aisle) + ')">' + esc(it.aisle) + '</button>' +
       '<button class="pickbtn" data-act="picklist" data-slug="' + esc(slug) +
       '" aria-pressed="' + (on ? "true" : "false") + '">' +
-      '<span class="aisletag">' + esc(it.aisle) + '</span>' +
       '<span class="body"><span class="name">' + esc(it.name) + '</span>' +
       (it.bay ? '<span class="sub">Bay ' + esc(it.bay) + '</span>' : '') +
       '</span>' +
@@ -1603,7 +1608,7 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
     tab = "find"; query = "";
     render();
     toast("Copied " + r.added + " item" + (r.added === 1 ? "" : "s") +
-      (r.skipped ? " (" + r.skipped + " already here)" : "") + " — search one to fix its aisle.");
+      (r.skipped ? " (" + r.skipped + " already here)" : "") + " — tap an aisle number to fix it.");
   });
 
   /* ----- Home Depot collector import ----- */
