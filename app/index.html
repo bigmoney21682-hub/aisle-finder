@@ -668,6 +668,17 @@
   </form>
 </dialog>
 
+<dialog id="copyDlg">
+  <form method="dialog">
+    <h3 id="copyDlgTitle">Copy items from another store</h3>
+    <p class="hint">Brings over every mapped item and its aisle as a starting point — fix one by searching it and tapping <em>Wrong aisle?</em> Items already in this store are left alone.</p>
+    <div class="rows" id="copyList"></div>
+    <div class="dialog-actions">
+      <button class="btn ghost" type="button" data-close>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="aisleDlg">
   <form method="dialog" id="aisleForm">
     <h3 id="aisleDlgTitle">Set aisle</h3>
@@ -854,7 +865,10 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
       html += known
         ? mappedBlock(store)
         : '<div class="empty"><strong>Nothing mapped here yet.</strong>' +
-          'Search an item, then tell it the aisle once. Next visit it just knows.</div>';
+          'Search an item, then tell it the aisle once. Next visit it just knows.</div>' +
+          (copySources(store).length
+            ? '<div class="searchrow"><button class="btn" data-act="copyfrom" style="flex:1">Copy items from another ' +
+              esc(chainLabel(store.chain)) + '</button></div>' : '');
       return html;
     }
 
@@ -905,7 +919,48 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
     var unmapped = all.length - mapped.length;
     return html + '<p class="footnote">' + mapped.length + ' item' + (mapped.length === 1 ? "" : "s") +
       ' mapped in this store' + (unmapped ? ', ' + unmapped + ' without an aisle (search to set one)' : '') +
-      '. <button data-act="export">Back up your data</button></p>';
+      '. <button data-act="export">Back up your data</button>' +
+      (copySources(store).length ? ' · <button data-act="copyfrom">Copy from another store</button>' : '') + '</p>';
+  }
+
+  /* Other stores of the same chain that have something to copy. */
+  function copySources(store) {
+    return state.stores.filter(function (s) {
+      return s.id !== store.id && s.chain === store.chain && Object.keys(s.items).length;
+    });
+  }
+
+  function chainLabel(chain) {
+    return chain === "publix" ? "Publix" : chain === "homedepot" ? "Home Depot" : "store";
+  }
+
+  function openCopy() {
+    var store = current();
+    if (!store) return;
+    var srcs = copySources(store);
+    if (!srcs.length) { toast("No other " + chainLabel(store.chain) + " with mapped items yet."); return; }
+    document.getElementById("copyDlgTitle").textContent = "Copy items into " + store.name;
+    document.getElementById("copyList").innerHTML = srcs.map(function (s) {
+      var n = Object.keys(s.items).length;
+      var fresh = Object.keys(s.items).filter(function (k) { return !store.items[k]; }).length;
+      return '<button class="row" type="button" data-copyfrom="' + esc(s.id) + '">' +
+        '<span class="body"><span class="name">' + esc(s.name) + '</span>' +
+        '<span class="sub">' + n + ' item' + (n === 1 ? "" : "s") +
+        (fresh < n ? ' · ' + fresh + ' new here' : '') + (s.note ? ' · ' + esc(s.note) : '') + '</span></span>' +
+        '</button>';
+    }).join("");
+    document.getElementById("copyDlg").showModal();
+  }
+
+  function copyItems(from, to) {
+    var added = 0, skipped = 0;
+    Object.keys(from.items).forEach(function (slug) {
+      if (to.items[slug]) { skipped++; return; }
+      var it = from.items[slug];
+      to.items[slug] = { name: it.name, aisle: it.aisle || "", bay: it.bay || "", updated: Date.now() };
+      added++;
+    });
+    return { added: added, skipped: skipped };
   }
 
   function pickRow(slug, it, on) {
@@ -1107,6 +1162,8 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
     html += '<p class="footnote">Standing in a store? Tap <em>I\'m here</em> to pin it. ' +
       'Once pinned, this list sorts by how close you are. ' +
       '<button data-act="export">Export</button> · <button data-act="import">Import</button>' +
+      (current() && copySources(current()).length
+        ? ' · <button data-act="copyfrom">Copy items from another ' + esc(chainLabel(current().chain)) + '</button>' : '') +
       (current() && current().chain === "homedepot"
         ? ' · <button data-act="importhd">Import from Home Depot</button>' : '') + '</p>';
 
@@ -1241,6 +1298,7 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
         store.list = store.list.filter(function (l) { return !l.done; });
         save(); render();
         break;
+      case "copyfrom": openCopy(); break;
       case "export": exportData(); break;
       case "import": importData(); break;
       case "importhd":
@@ -1531,6 +1589,21 @@ var ZIP_DB = [["32003","Orange Park",30.096,-81.71],["32004","Ponte Vedra Beach"
 
   document.querySelectorAll("[data-close]").forEach(function (b) {
     b.addEventListener("click", function () { b.closest("dialog").close(); });
+  });
+
+  document.getElementById("copyList").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-copyfrom]");
+    var store = current();
+    if (!b || !store) return;
+    var from = state.stores.filter(function (s) { return s.id === b.dataset.copyfrom; })[0];
+    if (!from) return;
+    var r = copyItems(from, store);
+    save();
+    document.getElementById("copyDlg").close();
+    tab = "find"; query = "";
+    render();
+    toast("Copied " + r.added + " item" + (r.added === 1 ? "" : "s") +
+      (r.skipped ? " (" + r.skipped + " already here)" : "") + " — search one to fix its aisle.");
   });
 
   /* ----- Home Depot collector import ----- */
